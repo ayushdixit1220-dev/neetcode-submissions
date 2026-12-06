@@ -281,6 +281,46 @@ router.delete(
   }),
 );
 
+// Google refuses to render its consent screen inside an iframe, and the app is
+// embedded in the Base44 preview iframe. The browser therefore opens the flow in
+// a popup window; the callback then closes it instead of navigating the whole app.
+const OAUTH_POPUP_COOKIE = "and_oauth_popup";
+
+function googleResponse(res, { popup, ok, reason }) {
+  const target = `${config.appUrl}${ok ? "/app" : `/login?error=${encodeURIComponent(reason || "google_failed")}`}`;
+  if (!popup) return res.redirect(target);
+  const message = ok
+    ? "Signed in with Google. You can close this window."
+    : "Google sign-in could not be completed. You can close this window.";
+  const payload = JSON.stringify({ type: "and-ai:google-auth", ok });
+  // Keep window.opener alive so the popup can hand the result straight back.
+  return res
+    .set("Cross-Origin-Opener-Policy", "unsafe-none")
+    .status(ok ? 200 : 400)
+    .type("html")
+    .send(`<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>${ok ? "Signed in" : "Sign-in failed"}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+        background: #0b0f1a; color: #e2e8f0; font: 14px/1.5 system-ui, sans-serif; text-align: center; padding: 24px; }
+    </style>
+  </head>
+  <body>
+    <p>${message}</p>
+    <script>
+      (function () {
+        try { if (window.opener) window.opener.postMessage(${payload}, window.location.origin); } catch (error) {}
+        setTimeout(function () { window.close(); }, 400);
+      })();
+    </script>
+  </body>
+  </html>`);
+};
+
 router.get("/google/start", (req, res) => {
   if (!googleConfigured()) {
     return res.status(503).json({
@@ -292,6 +332,13 @@ router.get("/google/start", (req, res) => {
   }
   const state = randomBytes(16).toString("hex");
   res.cookie("and_oauth_state", state, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: config.cookieSecure,
+    maxAge: 10 * 60 * 1000,
+    path: "/",
+  });
+  res.cookie(OAUTH_POPUP_COOKIE, req.query.popup === "1" ? "1" : "0", {
     httpOnly: true,
     sameSite: "lax",
     secure: config.cookieSecure,
@@ -312,7 +359,9 @@ router.get("/google/start", (req, res) => {
 router.get(
   "/google/callback",
   asyncHandler(async (req, res) => {
-    const fail = (reason) => res.redirect(`${config.appUrl}/login?error=${encodeURIComponent(reason)}`);
+    const popup = req.cookies?.[OAUTH_POPUP_COOKIE] === "1";
+    res.clearCookie(OAUTH_POPUP_COOKIE, { path: "/" });
+    const fail = (reason) => googleResponse(res, { popup, ok: false, reason });
     if (!googleConfigured()) return fail("google_not_configured");
     const { code, state } = req.query;
     if (!code || !state || state !== req.cookies?.and_oauth_state) return fail("google_state_mismatch");
@@ -358,7 +407,7 @@ router.get(
 
     issueSession(res, user.id);
     await audit(req, "auth.google_login", user.id);
-    return res.redirect(`${config.appUrl}/app`);
+    return googleResponse(res, { popup, ok: true });
   }),
 );
 
