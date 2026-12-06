@@ -114,8 +114,8 @@ function GoogleButton() {
       `width=${width},height=${height},left=${left},top=${top}`,
     );
     if (!popup) {
-      // Popup blocked: fall back to a normal top-level navigation.
-      window.location.href = "/api/auth/google/start";
+      // Navigating this frame to Google would be refused, so ask for pop-ups.
+      toast.push("Allow pop-ups for this site, then try Google sign-in again.", "info");
       return;
     }
     popupRef.current = popup;
