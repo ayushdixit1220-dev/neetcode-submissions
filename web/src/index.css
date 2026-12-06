@@ -1,0 +1,130 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-ink text-slate-200 antialiased;
+    background-image:
+      radial-gradient(900px 500px at 15% -10%, rgba(99, 102, 241, 0.16), transparent 60%),
+      radial-gradient(800px 500px at 100% 0%, rgba(34, 211, 238, 0.08), transparent 55%);
+    background-attachment: fixed;
+  }
+  ::selection {
+    @apply bg-indigo-500/40 text-white;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.25);
+    border-radius: 999px;
+  }
+}
+
+@layer components {
+  .surface {
+    @apply rounded-2xl border border-line bg-panel/70 backdrop-blur-sm;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-400;
+  }
+  .field {
+    @apply w-full rounded-xl border border-line bg-black/25 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 transition focus:border-indigo-400/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/20;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-white/[0.03] px-3 py-1 text-xs text-slate-300;
+  }
+  .icon-btn {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/[0.06] hover:text-slate-100;
+  }
+}
+
+/* Markdown + math */
+.prose-and {
+  @apply text-[0.95rem] leading-7 text-slate-200;
+  overflow-wrap: anywhere;
+}
+.prose-and > *:first-child {
+  margin-top: 0;
+}
+.prose-and > *:last-child {
+  margin-bottom: 0;
+}
+.prose-and h1 {
+  @apply mb-3 mt-6 font-display text-xl font-semibold text-white;
+}
+.prose-and h2 {
+  @apply mb-2.5 mt-6 font-display text-lg font-semibold text-white;
+}
+.prose-and h3 {
+  @apply mb-2 mt-5 text-base font-semibold text-slate-100;
+}
+.prose-and h4 {
+  @apply mb-2 mt-4 text-sm font-semibold uppercase tracking-wide text-slate-300;
+}
+.prose-and p {
+  @apply my-3;
+}
+.prose-and ul {
+  @apply my-3 list-disc space-y-1.5 pl-5;
+}
+.prose-and ol {
+  @apply my-3 list-decimal space-y-1.5 pl-5;
+}
+.prose-and li > p {
+  @apply my-0;
+}
+.prose-and a {
+  @apply text-indigo-300 underline decoration-indigo-400/40 underline-offset-2 hover:text-indigo-200;
+}
+.prose-and strong {
+  @apply font-semibold text-white;
+}
+.prose-and blockquote {
+  @apply my-4 border-l-2 border-indigo-400/50 pl-4 italic text-slate-300;
+}
+.prose-and hr {
+  @apply my-6 border-line;
+}
+.prose-and table {
+  @apply my-4 w-full border-collapse overflow-hidden rounded-lg text-sm;
+}
+.prose-and th {
+  @apply border border-line bg-white/[0.04] px-3 py-2 text-left font-semibold text-slate-100;
+}
+.prose-and td {
+  @apply border border-line px-3 py-2 align-top;
+}
+.prose-and code {
+  @apply rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[0.85em] text-indigo-200;
+}
+.prose-and pre {
+  @apply my-4 overflow-x-auto rounded-xl border border-line bg-[#05070d] p-4;
+}
+.prose-and pre code {
+  @apply bg-transparent p-0 text-[0.85rem] leading-6 text-slate-200;
+}
+.prose-and .katex-display {
+  @apply my-4 overflow-x-auto overflow-y-hidden py-1;
+}
+.prose-and .katex {
+  @apply text-[1.02em];
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
