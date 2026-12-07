@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import { api, ApiError } from "../lib/api";
@@ -60,26 +60,76 @@ function AuthLayout({ title, subtitle, children, footer }: { title: string; subt
 function GoogleButton() {
   const config = useConfig();
   const toast = useToast();
+  const { setUser } = useAuth();
+  const navigate = useNavigate();
+  const popupRef = useRef<Window | null>(null);
+  const [waiting, setWaiting] = useState(false);
   const configured = config?.googleConfigured;
+
+  // Google refuses to render its consent screen inside an iframe, and the app
+  // runs inside the preview iframe. The flow therefore opens in a popup and the
+  // session is picked up here once the callback has set the cookie.
+  useEffect(() => {
+    if (!waiting) return;
+    let cancelled = false;
+    const started = Date.now();
+    const timer = window.setInterval(async () => {
+      if (cancelled) return;
+      try {
+        const data = await api<{ user: User }>("/api/auth/me");
+        if (cancelled) return;
+        window.clearInterval(timer);
+        setUser(data.user);
+        setWaiting(false);
+        popupRef.current?.close();
+        navigate("/app");
+      } catch {
+        const expired = Date.now() - started > 3 * 60 * 1000;
+        const closed = popupRef.current?.closed ?? false;
+        if (expired || closed) {
+          window.clearInterval(timer);
+          setWaiting(false);
+          if (!expired) toast.push("Google sign-in was not completed. Please try again.", "info");
+        }
+      }
+    }, 1200);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [waiting, navigate, setUser, toast]);
+
+  const start = () => {
+    if (!configured) {
+      toast.push("Google sign-in needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Secrets.", "info");
+      return;
+    }
+    const width = 480;
+    const height = 640;
+    const left = Math.max(0, window.screenX + (window.outerWidth - width) / 2);
+    const top = Math.max(0, window.screenY + (window.outerHeight - height) / 2);
+    const popup = window.open(
+      "/api/auth/google/start?popup=1",
+      "and-ai-google-oauth",
+      `width=${width},height=${height},left=${left},top=${top}`,
+    );
+    if (!popup) {
+      // Navigating this frame to Google would be refused, so ask for pop-ups.
+      toast.push("Allow pop-ups for this site, then try Google sign-in again.", "info");
+      return;
+    }
+    popupRef.current = popup;
+    popup.focus();
+    setWaiting(true);
+  };
 
   return (
     <div>
-      <Button
-        type="button"
-        variant="secondary"
-        className="w-full"
-        onClick={() => {
-          if (!configured) {
-            toast.push("Google sign-in needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Secrets.", "info");
-            return;
-          }
-          window.location.href = "/api/auth/google/start";
-        }}
-      >
+      <Button type="button" variant="secondary" className="w-full" onClick={start} loading={waiting}>
         <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden>
           <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12S6.7 21.6 12 21.6c5.6 0 9.3-3.9 9.3-9.4 0-.6-.1-1.1-.2-1.6H12z" />
         </svg>
-        Continue with Google
+        {waiting ? "Waiting for Google…" : "Continue with Google"}
       </Button>
       {configured === false ? (
         <p className="mt-2 text-center text-[11px] text-slate-500">Google OAuth is not configured on this server yet.</p>
