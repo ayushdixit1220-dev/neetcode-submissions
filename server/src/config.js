@@ -26,8 +26,8 @@ export const config = {
     model: env.LLM_MODEL || "gpt-4o-mini",
   },
   google: {
-    clientId: env.GOOGLE_CLIENT_ID || "",
-    clientSecret: env.GOOGLE_CLIENT_SECRET || "",
+    clientId: (env.GOOGLE_CLIENT_ID || "").trim(),
+    clientSecret: (env.GOOGLE_CLIENT_SECRET || "").trim(),
     redirectUri:
       env.GOOGLE_REDIRECT_URI || `${(env.APP_URL || "http://localhost:3000").replace(/\/$/, "")}/api/auth/google/callback`,
   },
@@ -41,4 +41,10 @@ export const config = {
 };
 
 export const llmConfigured = () => Boolean(config.llm.apiKey);
-export const googleConfigured = () => Boolean(config.google.clientId && config.google.clientSecret);
+// Real Google client IDs look like 123456789012-abc123.apps.googleusercontent.com.
+// Anything else (a placeholder, say) would only send users to Google's
+// "Access blocked" page, so treat it as not configured.
+const googleClientIdPattern = /^\d{6,}-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/;
+
+export const googleConfigured = () =>
+  googleClientIdPattern.test(config.google.clientId) && config.google.clientSecret.length > 10;
